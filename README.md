@@ -133,6 +133,7 @@ CI (`.github/workflows/ci.yml`) runs the suite and a full `docker compose up` + 
 | Fault injection (replica, Redis, PostgreSQL outages; 10-way race) | 16/16 checks passed | `reports/fault-injection-*.log` |
 | Throughput, 30 users, 2 replicas | 619 req/s, p95 114 ms, 0 errors | `reports/benchmark-*.txt` |
 | Same with Redis stopped | 325 req/s, p95 222 ms, 0 errors | `reports/benchmark-*.txt` |
+| **Real `docker compose` on a Windows i3 laptop** | healthy from a clean clone; fault injection 16/16; 79 req/s, p95 603 ms, 0 errors | `reports/fault-injection-20261204T020344Z.log`, `reports/benchmark-20261204T020718Z.txt` |
 
 Where these were measured is explained in [`reports/README.md`](reports/README.md).
 

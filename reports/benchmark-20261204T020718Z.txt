@@ -1,0 +1,13 @@
+# Benchmark 2026-12-04T02:07:18+00:00
+# environment: docker compose, Windows 10 laptop i3-6006U 8 GB, Docker Desktop WSL2
+# target=http://localhost:8080 users=20 duration=30s
+
+total requests : 2392
+throughput     : 79.4 req/s
+5xx / network  : 0 (0.00%)
+
+endpoint                       count   p50 ms   p95 ms   p99 ms     mean  statuses
+GET /rooms/{id}/schedule        1656    189.8    549.1    697.2    224.1  200:1656
+GET /rooms?filters               507    270.9    683.0    844.5    300.0  200:507
+POST /bookings                   229    294.4    771.4    889.6    337.0  201:60, 409:169
+ALL                             2392    214.3    602.7    799.1    251.0

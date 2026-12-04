@@ -43,9 +43,9 @@ and rooms, block rooms for maintenance, see all bookings and utilization).
 | ID | Quality | Target | How it is verified | Result |
 |---|---|---|---|---|
 | NFR-01 | Correctness under concurrency | 0 overlapping active bookings of one room, ever | `test_concurrency.py` (25-thread race, partial overlaps, block vs bookings), `fault_injection.sh` step 2 and 7 | 0 overlaps |
-| NFR-02 | Latency | p95 < 300 ms for all endpoints at 30 concurrent users on 2 replicas | `scripts/bench.py` | p95 114 ms |
-| NFR-03 | Throughput | ≥ 300 req/s on the mixed workload with 2 replicas | `scripts/bench.py` | 619 req/s |
-| NFR-04 | Availability | Loss of 1 backend replica: 0 failed reads. Redis outage: 0 failed requests | `fault_injection.sh` steps 4 and 5, `test_faults.py` | 10/10 reads, 0 errors |
+| NFR-02 | Latency | p95 < 300 ms for all endpoints at 30 concurrent users on 2 replicas | `scripts/bench.py` | p95 114 ms (2 vCPU); **603 ms on the i3 laptop: not met there** |
+| NFR-03 | Throughput | ≥ 300 req/s on the mixed workload with 2 replicas | `scripts/bench.py` | 619 req/s (2 vCPU); 79 req/s on the i3 laptop |
+| NFR-04 | Availability | Loss of 1 backend replica: 0 failed reads. Redis outage: 0 failed requests | `fault_injection.sh` steps 4 and 5, `test_faults.py` | 10/10 reads, 0 errors, also on real Docker |
 | NFR-05 | Recovery | After a PostgreSQL restart the API is healthy again within 30 s, with no manual action | `fault_injection.sh` step 6 (`pool_pre_ping`, restart policies) | recovered |
 | NFR-06 | Retry safety | A retried `POST` with the same `Idempotency-Key` never creates a second booking | `test_idempotency.py`, `test_concurrency.py` (10 parallel retries) | 1 booking |
 | NFR-07 | Security | bcrypt password hashes; JWT 60 min; every admin route rejects `user` (403); unknown request fields rejected (422) | `test_auth.py`, `test_bookings.py` | pass |

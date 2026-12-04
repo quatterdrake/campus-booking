@@ -1,0 +1,45 @@
+# Fault injection run 2026-12-04T02:03:45Z
+# target=http://localhost:8080 hooks=hooks-compose.sh booking day=2026-12-06
+
+test room id=10
+
+== 1. Load balancing: 8 x GET /health
+      3 256e0cf3a605
+      5 666ce55b5abc
+  PASS  requests spread over >= 2 replicas (got yes)
+
+== 2. Race: 10 different users book the same slot at the same moment
+  PASS  exactly one 201 Created (got 1)
+  PASS  all others 409 SLOT_TAKEN (got 9)
+
+== 3. Client retry after a lost response (same Idempotency-Key)
+  PASS  first attempt (got 201)
+  PASS  retry returns the same booking id (got 11)
+
+== 4. One backend replica dies
+  [hook] docker stop 666ce55b5abc (one backend replica)
+  PASS  10/10 reads succeed via the surviving replica (got 10)
+  PASS  writes still succeed (got 201)
+  [hook] docker start 666ce55b5abc
+
+== 5. Redis (cache) goes down -> fail-open to PostgreSQL
+  [hook] docker compose stop redis
+  PASS  schedule still served (got db)
+  PASS  booking still works without Redis (got 201)
+  PASS  double booking still refused without Redis (got 409)
+  [hook] docker compose start redis
+  PASS  cache is used again after Redis returns (got cache)
+
+== 6. PostgreSQL goes down -> CP: refuse with 503, then retry safely
+  [hook] docker compose stop db
+  PASS  write refused while DB is down (got 503)
+  PASS  health reports 503 (got 503)
+  [hook] docker compose start db
+  stack healthy again
+  PASS  client retry after recovery succeeds (got 201)
+  PASS  second retry replays, no duplicate (got 46)
+
+== 7. Consistency check: no overlapping active bookings in the test room
+  PASS  busy intervals (10-11, 12-13, 13-14, 14-15, 15-16) (got 5)
+
+RESULT: 16 passed, 0 failed
