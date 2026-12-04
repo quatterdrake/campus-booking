@@ -1,0 +1,13 @@
+# Benchmark 2026-12-04T00:41:13+00:00
+# environment: dev container (not Docker): nginx 1.24 + 2 uvicorn replicas (1 process each) + PostgreSQL 16 + Redis 7 on one 2-vCPU Linux VM
+# target=http://localhost:8080 users=30 duration=30s
+
+total requests : 18590
+throughput     : 618.8 req/s
+5xx / network  : 0 (0.00%)
+
+endpoint                       count   p50 ms   p95 ms   p99 ms     mean  statuses
+GET /rooms/{id}/schedule       13016     39.4    103.2    143.0     43.7  200:13016
+GET /rooms?filters              3666     55.4    136.4    175.6     60.2  200:3666
+POST /bookings                  1908     51.1    130.0    176.0     57.8  201:90, 409:1818
+ALL                            18590     43.5    114.0    159.2     48.4
