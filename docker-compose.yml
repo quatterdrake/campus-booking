@@ -1,0 +1,115 @@
+name: campus-booking
+
+# Shared settings for every container built from ./backend
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-campus}:${POSTGRES_PASSWORD:-campus}@db:5432/${POSTGRES_DB:-campus}
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+  MAX_ACTIVE_BOOKINGS: ${MAX_ACTIVE_BOOKINGS:-3}
+  CAMPUS_TZ: Asia/Almaty
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-campus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campus}
+      POSTGRES_DB: ${POSTGRES_DB:-campus}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [backend-net]
+
+  redis:
+    image: redis:7-alpine
+    # Pure cache: no persistence, bounded memory, evict least-recently-used keys.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks: [backend-net]
+
+  migrate:
+    # One-shot job: schema migrations + idempotent seed, then exits 0.
+    build: ./backend
+    image: campus-booking-api:local
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
+    environment:
+      <<: *app-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@campus.kz}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345!}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks: [backend-net]
+
+  backend:
+    build: ./backend
+    image: campus-booking-api:local
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        # Only "started": the API works without Redis (cache is fail-open).
+        condition: service_started
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    stop_grace_period: 10s
+    networks: [backend-net]
+
+  worker:
+    build: ./backend
+    image: campus-booking-api:local
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *app-env
+      WORKER_INTERVAL_SECONDS: "10"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [backend-net]
+
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/nginx-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [backend-net]
+
+networks:
+  backend-net:
+
+volumes:
+  pgdata:
