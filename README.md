@@ -3,6 +3,8 @@
 Distributed backend for booking university rooms (lecture halls, seminar rooms, library group-study
 rooms, labs). CSS4004 Distributed Systems final project.
 
+**Repository:** https://github.com/quatterdrake/campus-booking
+
 **What it guarantees:** no double bookings even when many replicas race (PostgreSQL `EXCLUDE`
 constraint), safe client retries (`Idempotency-Key`), a per-user quota that holds under parallel
 requests, automatic release of no-shows, and graceful degradation when the cache or a replica dies.
@@ -18,7 +20,7 @@ client → nginx :8080 → backend ×2 (FastAPI, stateless JWT) → PostgreSQL 1
 Requirements: Docker Desktop (or Docker Engine + Compose v2) and Git. Nothing else.
 
 ```bash
-git clone <this-repo-url> campus-booking
+git clone https://github.com/quatterdrake/campus-booking.git
 cd campus-booking
 docker compose up --build
 ```
