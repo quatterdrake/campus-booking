@@ -1,0 +1,55 @@
+# Fault injection run 2026-12-07T07:23:47Z
+# target=http://localhost:8080 hooks=hooks-compose.sh booking day=2026-12-09
+
+test room id=20
+
+== 1. Load balancing: 8 x GET /health
+      5 d94c0ddff3ad
+      3 e9a98e559af8
+  PASS  requests spread over >= 2 replicas (got yes)
+
+== 2. Race: 10 different users book the same slot at the same moment
+    0: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    1: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    2: ","checked_in_at":null,"cancelled_at":null,"created_at":"2026-12-07T07:23:58.124169Z"} 201
+    3: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    4: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    5: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    6: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    7: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    8: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+    9: {"code":"SLOT_TAKEN","detail":"The room is already booked for an overlapping period"} 409
+  PASS  exactly one 201 Created (got 1)
+  PASS  all others 409 SLOT_TAKEN (got 9)
+
+== 3. Client retry after a lost response (same Idempotency-Key)
+  PASS  first attempt (got 201)
+  PASS  retry returns the same booking id (got 23)
+
+== 4. One backend replica dies
+  [hook] docker stop e9a98e559af8 (one backend replica)
+  PASS  10/10 reads succeed via the surviving replica (got 10)
+  PASS  writes still succeed (got 201)
+  [hook] docker start e9a98e559af8
+
+== 5. Redis (cache) goes down -> fail-open to PostgreSQL
+  [hook] docker compose stop redis
+  PASS  schedule still served (got db)
+  PASS  booking still works without Redis (got 201)
+  PASS  double booking still refused without Redis (got 409)
+  [hook] docker compose start redis
+  PASS  cache is used again after Redis returns (got cache)
+
+== 6. PostgreSQL goes down -> CP: refuse with 503, then retry safely
+  [hook] docker compose stop db
+  PASS  write refused while DB is down (got 503)
+  PASS  health reports 503 (got 503)
+  [hook] docker compose start db
+  stack healthy again
+  PASS  client retry after recovery succeeds (got 201)
+  PASS  second retry replays, no duplicate (got 27)
+
+== 7. Consistency check: no overlapping active bookings in the test room
+  PASS  busy intervals (10-11, 12-13, 13-14, 14-15, 15-16) (got 5)
+
+RESULT: 16 passed, 0 failed
