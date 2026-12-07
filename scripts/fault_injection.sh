@@ -43,7 +43,7 @@ wait_healthy() {
 
 # POST /bookings. Prints "<http_code> <body>"
 book() { # book <token> <idempotency-key> <room_id> <start HH:MM> <end HH:MM>
-  curl -s -w ' %{http_code}' -X POST "$BASE/bookings" \
+  curl -s --max-time 20 -w ' %{http_code}' -X POST "$BASE/bookings" \
     -H "Authorization: Bearer $1" -H "Idempotency-Key: $2" -H 'Content-Type: application/json' \
     -d "{\"room_id\":$3,\"title\":\"Fault test\",\"attendees\":2,\"starts_at\":\"${DAY}T$4:00+05:00\",\"ends_at\":\"${DAY}T$5:00+05:00\"}"
 }
@@ -83,9 +83,15 @@ log ""
 log "== 2. Race: 10 different users book the same slot at the same moment"
 TMP="$(mktemp -d)"
 for i in "${!USERS[@]}"; do
-  ( book "${USERS[$i]}" "race-$RUN-$i" "$ROOM" 10:00 11:00 > "$TMP/$i" ) &
+  ( book "${USERS[$i]}" "race-$RUN-$i" "$ROOM" 10:00 11:00 > "$TMP/$i.part"; mv "$TMP/$i.part" "$TMP/$i" ) &
 done
-wait
+# Poll for results instead of a bare `wait`: in Git Bash on Windows `wait` can hang on background
+# native processes (curl.exe) even after they exited. Every curl has --max-time 20, so 40 s is enough.
+for _ in $(seq 1 80); do
+  [ "$(ls "$TMP" | grep -vc '\.part$')" -ge "${#USERS[@]}" ] && break
+  sleep 0.5
+done
+for f in "$TMP"/*; do log "    $(basename "$f"): $(tail -c 90 "$f")"; done
 WINNERS=$(for f in "$TMP"/*; do code_of "$(cat "$f")"; done | grep -c '^201$')
 TAKEN=$(grep -l 'SLOT_TAKEN' "$TMP"/* | wc -l | tr -d ' ')
 check "exactly one 201 Created" "1" "$WINNERS"
