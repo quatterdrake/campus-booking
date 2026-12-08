@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Room Booking · Demo UI</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+    --accent: #2f5bea; --ok: #18864b; --warn: #b7791f; --err: #c53030;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: #1d2330; color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .sp { flex: 1; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: #e9edf5; color: #1d2330; }
+  .pill.ok { background: #d8f3e3; color: var(--ok); } .pill.err { background: #fde2e2; color: var(--err); } .pill.warn { background: #fdf1d8; color: var(--warn); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .card h2 small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 8px; }
+  label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 3px; }
+  input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+  input[type=number] { width: 90px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button.danger { border-color: var(--err); background: #fff; color: var(--err); }
+  button:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { background: #fff; color: var(--text); border-color: var(--line); }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .hidden { display: none !important; }
+  .msg { margin-top: 8px; font-size: 13px; }
+  .msg.ok { color: var(--ok); } .msg.err { color: var(--err); }
+  #log { font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 70vh; overflow: auto; }
+  #log div { padding: 3px 0; border-bottom: 1px dashed var(--line); word-break: break-all; }
+  .s2 { color: var(--ok); } .s4 { color: var(--warn); } .s5, .s0 { color: var(--err); }
+  .bars div { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 12px; }
+  .bars span.b { height: 10px; background: var(--accent); border-radius: 3px; }
+  code { background: #f0f2f6; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campus Room Booking</h1>
+  <span id="health" class="pill">health: …</span>
+  <span class="sp"></span>
+  <span id="who" class="muted" style="color:#c9cfdb">not logged in</span>
+  <button id="logoutBtn" class="ghost hidden">Log out</button>
+</header>
+
+<main>
+<section>
+  <!-- ===== Login ===== -->
+  <div class="card" id="loginCard">
+    <h2>Log in <small>seed accounts are created by <code>docker compose up</code></small></h2>
+    <div class="row">
+      <label>Email <input id="email" value="student@campus.kz" size="24"></label>
+      <label>Password <input id="password" type="password" value="Student123!"></label>
+      <button id="loginBtn">Log in</button>
+      <button class="ghost" data-fill="student">Fill student</button>
+      <button class="ghost" data-fill="admin">Fill admin</button>
+    </div>
+    <details>
+      <summary class="muted">Register a new user</summary>
+      <div class="row" style="margin-top:8px">
+        <label>Full name <input id="regName" placeholder="Aigerim Sarsen"></label>
+        <label>Email <input id="regEmail" placeholder="aigerim@campus.kz"></label>
+        <label>Password <input id="regPass" type="password" placeholder="min 8, letter + digit"></label>
+        <button id="registerBtn" class="ghost">Register</button>
+      </div>
+    </details>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="tabs">
+      <button data-tab="search" class="active">Search &amp; book</button>
+      <button data-tab="mine">My bookings</button>
+      <button data-tab="notif">Notifications</button>
+      <button data-tab="admin" class="adminOnly hidden">Admin</button>
+      <button data-tab="system">System demo</button>
+    </div>
+
+    <!-- ===== Search ===== -->
+    <div data-pane="search">
+      <div class="card">
+        <h2>Find a room <small>GET /rooms (filters combine with AND)</small></h2>
+        <div class="row">
+          <label>Building <select id="fBuilding"><option value="">any</option></select></label>
+          <label>Min capacity <input id="fCap" type="number" min="1" placeholder="—"></label>
+          <label>Equipment
+            <span id="fEquip" style="display:flex;gap:8px;flex-wrap:wrap;color:var(--text);padding:5px 0"></span>
+          </label>
+        </div>
+        <div class="row">
+          <label><span><input type="checkbox" id="fFree"> only free for the whole period</span></label>
+          <label>Date <input id="fDate" type="date"></label>
+          <label>From <input id="fFrom" type="time" step="900" value="10:00"></label>
+          <label>To <input id="fTo" type="time" step="900" value="11:30"></label>
+          <button id="searchBtn">Search</button>
+        </div>
+        <table><thead><tr><th>Room</th><th>Capacity</th><th>Equipment</th><th></th></tr></thead>
+          <tbody id="rooms"><tr><td colspan="4" class="muted">Press Search</td></tr></tbody></table>
+      </div>
+
+      <div class="card">
+        <h2>Day schedule <small>GET /rooms/{id}/schedule (cached in Redis, ≤ 30 s stale)</small></h2>
+        <div class="row">
+          <label>Room <select id="sRoom"></select></label>
+          <label>Date <input id="sDate" type="date"></label>
+          <button id="schedBtn" class="ghost">Show schedule</button>
+          <span id="schedSource"></span>
+        </div>
+        <table><thead><tr><th>From</th><th>To</th><th>Kind</th><th>Status</th><th>Booking</th></tr></thead>
+          <tbody id="sched"><tr><td colspan="5" class="muted">—</td></tr></tbody></table>
+      </div>
+
+      <div class="card">
+        <h2>Book a room <small>POST /bookings with an Idempotency-Key</small></h2>
+        <div class="row">
+          <label>Room <select id="bRoom"></select></label>
+          <label>Title <input id="bTitle" value="Study group" size="16"></label>
+          <label>Attendees <input id="bAtt" type="number" min="1" value="4"></label>
+          <label>Date <input id="bDate" type="date"></label>
+          <label>From <input id="bFrom" type="time" step="900" value="10:00"></label>
+          <label>To <input id="bTo" type="time" step="900" value="11:30"></label>
+        </div>
+        <div class="row">
+          <button id="bookBtn">Book</button>
+          <button id="retryBtn" class="ghost" disabled title="Send the same request again with the same key">Retry with the same key</button>
+          <button id="raceBtn" class="ghost" title="10 parallel requests for the same slot, each with its own key">Race: 10 parallel requests</button>
+          <span class="muted">Key: <code id="lastKey">—</code></span>
+        </div>
+        <div class="muted" style="font-size:12px">Rules: 15-min grid, 30–180 min, 08:00–22:00 Almaty time, ≤ 14 days ahead, max 3 upcoming bookings per user.</div>
+        <div id="bookMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <!-- ===== My bookings ===== -->
+    <div data-pane="mine" class="hidden">
+      <div class="card">
+        <h2>My bookings <small>GET /bookings/me</small></h2>
+        <div class="row">
+          <label><span><input type="checkbox" id="mUpcoming" checked> upcoming only</span></label>
+          <button id="mineBtn" class="ghost">Refresh</button>
+        </div>
+        <table><thead><tr><th>#</th><th>Room</th><th>Title</th><th>When (Almaty)</th><th>Status</th><th></th></tr></thead>
+          <tbody id="mine"></tbody></table>
+        <div id="mineMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <!-- ===== Notifications ===== -->
+    <div data-pane="notif" class="hidden">
+      <div class="card">
+        <h2>Notifications <small>GET /notifications/me · outbox delivered by the worker</small></h2>
+        <button id="notifBtn" class="ghost">Refresh</button>
+        <table style="margin-top:8px"><thead><tr><th>#</th><th>Type</th><th>Message</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody id="notif"></tbody></table>
+      </div>
+    </div>
+
+    <!-- ===== Admin ===== -->
+    <div data-pane="admin" class="hidden">
+      <div class="card">
+        <h2>Utilization <small>GET /admin/stats</small></h2>
+        <div class="row">
+          <label>Date <input id="aDate" type="date"></label>
+          <button id="statsBtn" class="ghost">Load</button>
+        </div>
+        <div id="stats" class="muted">—</div>
+      </div>
+      <div class="card">
+        <h2>Maintenance block <small>POST /admin/rooms/{id}/blocks</small></h2>
+        <div class="row">
+          <label>Room <select id="kRoom"></select></label>
+          <label>Title <input id="kTitle" value="Projector repair"></label>
+          <label>Date <input id="kDate" type="date"></label>
+          <label>From <input id="kFrom" type="time" step="900" value="10:00"></label>
+          <label>To <input id="kTo" type="time" step="900" value="12:00"></label>
+          <label><span><input type="checkbox" id="kForce"> force (cancel conflicts)</span></label>
+          <button id="blockBtn">Block</button>
+        </div>
+        <div id="blockMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h2>All bookings <small>GET /admin/bookings</small></h2>
+        <div class="row">
+          <label>Date <input id="abDate" type="date"></label>
+          <button id="allBtn" class="ghost">Load</button>
+        </div>
+        <table><thead><tr><th>#</th><th>Room</th><th>User</th><th>Kind</th><th>Title</th><th>When (Almaty)</th><th>Status</th><th></th></tr></thead>
+          <tbody id="all"></tbody></table>
+      </div>
+    </div>
+
+    <!-- ===== System demo ===== -->
+    <div data-pane="system" class="hidden">
+      <div class="card">
+        <h2>Load balancing <small>nginx → backend replicas, X-Instance header</small></h2>
+        <div class="row">
+          <button id="lbBtn">Send 20 × GET /health</button>
+          <span class="muted">Each bar is one replica (container ID). Stop one with
+            <code>docker stop &lt;id&gt;</code> (IDs from <code>docker compose ps -q backend</code>) and run it again:
+            requests keep succeeding. <code>docker compose stop redis</code> → cache shows "down", API still works.</span>
+        </div>
+        <div id="lb" class="bars"></div>
+      </div>
+      <div class="card">
+        <h2>Health <small>GET /health</small></h2>
+        <button id="healthBtn" class="ghost">Check</button>
+        <pre id="healthOut" class="muted" style="white-space:pre-wrap"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Request log ===== -->
+<aside>
+  <div class="card">
+    <h2>Request log <small>method · path · status · replica · time</small></h2>
+    <button id="clearLog" class="ghost" style="margin-bottom:8px">Clear</button>
+    <div id="log"></div>
+  </div>
+</aside>
+</main>
+
+<script>
+const TZ = "Asia/Almaty", OFFSET = "+05:00";   // campus time zone (fixed UTC+5)
+const $ = id => document.getElementById(id);
+let token = sessionStorageGet("token"), me = null, rooms = [], lastBooking = null;
+
+function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+function sessionStorageSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch {} }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function newKey() { return (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)); }
+
+// ---------- API helper: every call goes to the log panel ----------
+async function api(method, path, body, extraHeaders = {}, quiet = false) {
+  const headers = { ...extraHeaders };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const t0 = performance.now();
+  let res, data = null, instance = "—";
+  try {
+    res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    instance = res.headers.get("X-Instance") || "—";
+    const text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  } catch (e) {
+    res = { status: 0, ok: false }; data = { detail: "network error: " + e.message };
+  }
+  const ms = Math.round(performance.now() - t0);
+  if (!quiet) log(method, path, res.status, instance, ms, data);
+  return { ok: res.ok, status: res.status, data, instance };
+}
+
+function errText(r) {
+  const d = r.data;
+  if (!d) return "HTTP " + r.status;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d.detail)) return d.detail.map(x => (x.loc || []).slice(1).join(".") + ": " + x.msg).join("; ");
+  return (d.code ? d.code + ": " : "") + (d.detail || JSON.stringify(d));
+}
+
+function log(method, path, status, instance, ms, data) {
+  const div = document.createElement("div");
+  const cls = "s" + String(status)[0];
+  let extra = "";
+  if (data && data.code) extra = " " + data.code;
+  else if (data && data.source) extra = " source=" + data.source;
+  div.innerHTML = `<b>${esc(method)}</b> ${esc(path)} <span class="${cls}">${status}${esc(extra)}</span> <span class="muted">${esc(instance)} · ${ms} ms</span>`;
+  $("log").prepend(div);
+}
+$("clearLog").onclick = () => $("log").innerHTML = "";
+
+function setMsg(el, text, ok) { el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+
+// ---------- time helpers (campus time) ----------
+function iso(date, time) { return `${date}T${time}:00${OFFSET}`; }
+function fmt(dt) {
+  return new Date(dt).toLocaleString("en-GB", { timeZone: TZ, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function fmtTime(dt) { return new Date(dt).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }); }
+function campusDate(addDays = 0) {
+  const d = new Date(Date.now() + addDays * 864e5);
+  return d.toLocaleDateString("en-CA", { timeZone: TZ });   // YYYY-MM-DD
+}
+
+// ---------- health badge ----------
+async function refreshHealth() {
+  const r = await api("GET", "/health", undefined, {}, true);
+  const el = $("health");
+  if (r.status === 200) {
+    const cacheUp = String(r.data.cache).startsWith("up");
+    el.className = "pill " + (cacheUp ? "ok" : "warn");
+    el.textContent = `API ok · ${r.instance} · db ${r.data.database} · cache ${cacheUp ? "up" : "down"}`;
+  } else {
+    el.className = "pill err";
+    el.textContent = r.status ? `API degraded (${r.status})` : "API unreachable";
+  }
+}
+setInterval(refreshHealth, 5000);
+
+// ---------- auth ----------
+document.querySelectorAll("[data-fill]").forEach(b => b.onclick = () => {
+  const admin = b.dataset.fill === "admin";
+  $("email").value = admin ? "admin@campus.kz" : "student@campus.kz";
+  $("password").value = admin ? "Admin12345!" : "Student123!";
+});
+
+$("loginBtn").onclick = async () => {
+  const r = await api("POST", "/auth/login", { email: $("email").value, password: $("password").value });
+  if (!r.ok) return setMsg($("loginMsg"), errText(r), false);
+  token = r.data.access_token; sessionStorageSet("token", token);
+  await afterLogin();
+};
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+
+$("registerBtn").onclick = async () => {
+  const r = await api("POST", "/auth/register", { full_name: $("regName").value, email: $("regEmail").value, password: $("regPass").value });
+  if (!r.ok) return setMsg($("loginMsg"), errText(r), false);
+  setMsg($("loginMsg"), `Registered ${r.data.email} (role: ${r.data.role}). You can log in now.`, true);
+  $("email").value = $("regEmail").value; $("password").value = $("regPass").value;
+};
+
+$("logoutBtn").onclick = () => { token = null; me = null; sessionStorageSet("token", null); render(); };
+
+async function afterLogin() {
+  const r = await api("GET", "/auth/me");
+  if (!r.ok) { token = null; sessionStorageSet("token", null); render(); return; }
+  me = r.data;
+  render();
+  await loadCatalog();
+}
+
+function render() {
+  const logged = !!me;
+  $("loginCard").classList.toggle("hidden", logged);
+  $("app").classList.toggle("hidden", !logged);
+  $("logoutBtn").classList.toggle("hidden", !logged);
+  $("who").textContent = logged ? `${me.full_name} · ${me.email} · role: ${me.role}` : "not logged in";
+  document.querySelectorAll(".adminOnly").forEach(e => e.classList.toggle("hidden", !(me && me.role === "admin")));
+  if (!logged) $("loginMsg").textContent = "";
+}
+
+// ---------- tabs ----------
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("[data-pane]").forEach(p => p.classList.toggle("hidden", p.dataset.pane !== b.dataset.tab));
+  if (b.dataset.tab === "mine") loadMine();
+  if (b.dataset.tab === "notif") loadNotif();
+});
+
+// ---------- catalog ----------
+const EQUIPMENT = ["projector", "whiteboard", "pc", "video_conf", "speakers"];
+$("fEquip").innerHTML = EQUIPMENT.map(e => `<span><input type="checkbox" value="${e}"> ${e}</span>`).join("");
+
+async function loadCatalog() {
+  const b = await api("GET", "/buildings");
+  if (b.ok) $("fBuilding").innerHTML = `<option value="">any</option>` + b.data.map(x => `<option value="${x.id}">${esc(x.code)} · ${esc(x.name)}</option>`).join("");
+  const r = await api("GET", "/rooms?limit=200");
+  if (r.ok) {
+    rooms = r.data;
+    const opts = rooms.map(x => `<option value="${x.id}">${esc(x.building_code)}-${esc(x.number)} (cap ${x.capacity})</option>`).join("");
+    ["sRoom", "bRoom", "kRoom"].forEach(id => $(id).innerHTML = opts);
+  }
+  await search();
+}
+
+function roomName(id) { const r = rooms.find(x => x.id === id); return r ? `${r.building_code}-${r.number}` : "#" + id; }
+
+async function search() {
+  const p = new URLSearchParams();
+  if ($("fBuilding").value) p.set("building_id", $("fBuilding").value);
+  if ($("fCap").value) p.set("min_capacity", $("fCap").value);
+  $("fEquip").querySelectorAll("input:checked").forEach(c => p.append("equipment", c.value));
+  if ($("fFree").checked) { p.set("free_from", iso($("fDate").value, $("fFrom").value)); p.set("free_to", iso($("fDate").value, $("fTo").value)); }
+  const r = await api("GET", "/rooms?" + p.toString());
+  if (!r.ok) { $("rooms").innerHTML = `<tr><td colspan="4" class="msg err">${esc(errText(r))}</td></tr>`; return; }
+  $("rooms").innerHTML = r.data.length ? r.data.map(x => `
+    <tr><td><b>${esc(x.building_code)}-${esc(x.number)}</b>${x.is_active ? "" : ' <span class="pill err">inactive</span>'}</td>
+      <td>${x.capacity}</td>
+      <td>${Object.entries(x.equipment).map(([k, v]) => `${esc(k)}×${v}`).join(", ") || '<span class="muted">—</span>'}</td>
+      <td style="white-space:nowrap"><button class="ghost" onclick="pickRoom(${x.id},'sched')">Schedule</button>
+        <button class="ghost" onclick="pickRoom(${x.id},'book')">Book</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">No rooms match</td></tr>`;
+}
+$("searchBtn").onclick = search;
+
+window.pickRoom = (id, what) => {
+  $("sRoom").value = id; $("bRoom").value = id;
+  if (what === "sched") loadSchedule(); else $("bTitle").focus();
+};
+
+async function loadSchedule() {
+  const r = await api("GET", `/rooms/${$("sRoom").value}/schedule?date=${$("sDate").value}`);
+  if (!r.ok) { $("sched").innerHTML = `<tr><td colspan="5" class="msg err">${esc(errText(r))}</td></tr>`; return; }
+  const src = r.data.source;
+  $("schedSource").innerHTML = `<span class="pill ${src === "cache" ? "ok" : ""}">source: ${esc(src)}</span>`;
+  $("sched").innerHTML = r.data.busy.length ? r.data.busy.map(s => `
+    <tr><td>${fmtTime(s.starts_at)}</td><td>${fmtTime(s.ends_at)}</td><td>${esc(s.kind)}</td><td>${esc(s.status)}</td><td>#${s.booking_id}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">Free all day (${fmtTime(r.data.open_from)}–${fmtTime(r.data.open_until)})</td></tr>`;
+}
+$("schedBtn").onclick = loadSchedule;
+
+// ---------- booking: normal, retry (same key), race ----------
+function bookingBody() {
+  return { room_id: Number($("bRoom").value), title: $("bTitle").value, attendees: Number($("bAtt").value),
+           starts_at: iso($("bDate").value, $("bFrom").value), ends_at: iso($("bDate").value, $("bTo").value) };
+}
+
+async function sendBooking(key, body) {
+  $("lastKey").textContent = key;
+  const r = await api("POST", "/bookings", body, { "Idempotency-Key": key });
+  if (r.ok) setMsg($("bookMsg"), `Booking #${r.data.id} ${r.data.status} · ${roomName(r.data.room_id)} · ${fmt(r.data.starts_at)}–${fmtTime(r.data.ends_at)} · answered by ${r.instance}`, true);
+  else setMsg($("bookMsg"), errText(r), false);
+  return r;
+}
+
+$("bookBtn").onclick = async () => {
+  lastBooking = { key: newKey(), body: bookingBody() };
+  await sendBooking(lastBooking.key, lastBooking.body);
+  $("retryBtn").disabled = false;
+};
+
+$("retryBtn").onclick = async () => {
+  if (!lastBooking) return;
+  const r = await sendBooking(lastBooking.key, lastBooking.body);
+  if (r.ok) setMsg($("bookMsg"), `Retry with the same key returned the SAME booking #${r.data.id}: no duplicate was created.`, true);
+};
+
+$("raceBtn").onclick = async () => {
+  const body = bookingBody();
+  setMsg($("bookMsg"), "Sending 10 requests at the same time…", true);
+  const results = await Promise.all(Array.from({ length: 10 }, () => api("POST", "/bookings", body, { "Idempotency-Key": newKey() })));
+  const won = results.filter(r => r.ok);
+  const codes = {};
+  results.filter(r => !r.ok).forEach(r => { const c = (r.data && r.data.code) || r.status; codes[c] = (codes[c] || 0) + 1; });
+  const lost = Object.entries(codes).map(([c, n]) => `${n}× ${c}`).join(", ") || "none";
+  setMsg($("bookMsg"), `Race finished: ${won.length} created${won.length ? " (#" + won.map(r => r.data.id).join(", #") + ")" : ""}, rejected: ${lost}.`, won.length <= 1);
+};
+
+// ---------- my bookings ----------
+async function loadMine() {
+  const r = await api("GET", "/bookings/me" + ($("mUpcoming").checked ? "?upcoming=true" : ""));
+  if (!r.ok) return setMsg($("mineMsg"), errText(r), false);
+  $("mine").innerHTML = r.data.length ? r.data.map(b => `
+    <tr><td>${b.id}</td><td>${esc(roomName(b.room_id))}</td><td>${esc(b.title)}</td>
+      <td>${fmt(b.starts_at)}–${fmtTime(b.ends_at)}</td><td>${statusPill(b.status)}</td>
+      <td style="white-space:nowrap">${b.status === "confirmed" ? `<button class="ghost" onclick="checkIn(${b.id})">Check in</button>
+        <button class="danger" onclick="cancelB(${b.id}, 'mine')">Cancel</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="muted">No bookings</td></tr>`;
+}
+$("mineBtn").onclick = loadMine; $("mUpcoming").onchange = loadMine;
+
+function statusPill(s) {
+  const cls = { confirmed: "ok", checked_in: "ok", sent: "ok", cancelled: "err", failed: "err", no_show: "warn", pending: "warn" }[s] || "";
+  return `<span class="pill ${cls}">${esc(s)}</span>`;
+}
+
+window.checkIn = async id => {
+  const r = await api("POST", `/bookings/${id}/check-in`);
+  setMsg($("mineMsg"), r.ok ? `Booking #${id} checked in` : errText(r), r.ok);
+  loadMine();
+};
+window.cancelB = async (id, where) => {
+  const r = await api("POST", `/bookings/${id}/cancel`);
+  const el = where === "mine" ? $("mineMsg") : $("blockMsg");
+  setMsg(el, r.ok ? `Booking #${id} cancelled` : errText(r), r.ok);
+  where === "mine" ? loadMine() : loadAll();
+};
+
+// ---------- notifications ----------
+async function loadNotif() {
+  const r = await api("GET", "/notifications/me");
+  if (!r.ok) return;
+  $("notif").innerHTML = r.data.length ? r.data.map(n => `
+    <tr><td>${n.id}</td><td>${esc(n.type)}</td><td>${esc(n.message)}</td>
+      <td>${statusPill(n.status)}</td><td>${fmt(n.created_at)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">No notifications yet</td></tr>`;
+}
+$("notifBtn").onclick = loadNotif;
+
+// ---------- admin ----------
+$("statsBtn").onclick = async () => {
+  const r = await api("GET", `/admin/stats?date=${$("aDate").value}`);
+  if (!r.ok) { $("stats").textContent = errText(r); return; }
+  const s = r.data;
+  $("stats").innerHTML = `
+    <div class="row" style="gap:24px;color:var(--text)">
+      <div><div class="muted">Utilization</div><b style="font-size:20px">${s.utilization_percent}%</b></div>
+      <div><div class="muted">Booked hours</div><b style="font-size:20px">${s.booked_hours}</b> / ${s.open_hours_capacity}</div>
+      <div><div class="muted">No-show rate</div><b style="font-size:20px">${s.no_show_rate_percent}%</b></div>
+      <div><div class="muted">By status</div>${Object.entries(s.bookings_by_status).map(([k, v]) => `${esc(k)}: <b>${v}</b>`).join(" · ") || "—"}</div>
+    </div>`;
+};
+
+$("blockBtn").onclick = async () => {
+  const body = { title: $("kTitle").value, starts_at: iso($("kDate").value, $("kFrom").value),
+                 ends_at: iso($("kDate").value, $("kTo").value), force: $("kForce").checked };
+  const r = await api("POST", `/admin/rooms/${$("kRoom").value}/blocks`, body, { "Idempotency-Key": newKey() });
+  if (r.ok) setMsg($("blockMsg"), `Block #${r.data.block.id} created. Cancelled bookings: ${r.data.cancelled_booking_ids.join(", ") || "none"}`, true);
+  else setMsg($("blockMsg"), errText(r), false);
+};
+
+async function loadAll() {
+  const r = await api("GET", `/admin/bookings?date=${$("abDate").value}`);
+  if (!r.ok) return;
+  $("all").innerHTML = r.data.length ? r.data.map(b => `
+    <tr><td>${b.id}</td><td>${esc(roomName(b.room_id))}</td><td>${b.user_id}</td><td>${esc(b.kind)}</td><td>${esc(b.title)}</td>
+      <td>${fmt(b.starts_at)}–${fmtTime(b.ends_at)}</td><td>${statusPill(b.status)}</td>
+      <td>${b.status === "confirmed" ? `<button class="danger" onclick="cancelB(${b.id}, 'admin')">Cancel</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="8" class="muted">No bookings that day</td></tr>`;
+}
+$("allBtn").onclick = loadAll;
+
+// ---------- system demo ----------
+$("lbBtn").onclick = async () => {
+  const results = await Promise.all(Array.from({ length: 20 }, () => api("GET", "/health")));
+  const counts = {};
+  results.forEach(r => { const k = r.status === 200 ? r.instance : `error ${r.status}`; counts[k] = (counts[k] || 0) + 1; });
+  $("lb").innerHTML = Object.entries(counts).map(([k, n]) =>
+    `<div><span style="width:160px">${esc(k)}</span><span class="b" style="width:${n * 12}px"></span><b>${n}</b></div>`).join("");
+};
+$("healthBtn").onclick = async () => {
+  const r = await api("GET", "/health");
+  $("healthOut").textContent = `HTTP ${r.status} · replica ${r.instance}\n` + JSON.stringify(r.data, null, 2);
+};
+
+// ---------- start ----------
+const tomorrow = campusDate(1);
+["fDate", "sDate", "bDate", "kDate"].forEach(id => $(id).value = tomorrow);
+["aDate", "abDate"].forEach(id => $(id).value = campusDate(0));
+refreshHealth();
+if (token) afterLogin(); else render();
+</script>
+</body>
+</html>

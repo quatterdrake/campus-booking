@@ -103,6 +103,14 @@ def search_rooms(
     limit: int,
     offset: int,
 ) -> list[dict]:
+    # Strict validation: a half-given window or a misspelled equipment code would otherwise be
+    # ignored silently and return rooms the client did not ask for.
+    if (free_from is None) != (free_to is None):
+        raise DomainError(422, "INVALID_PERIOD", "free_from and free_to must be given together")
+    equipment = sorted(set(equipment))
+    if equipment:
+        _equipment_ids(session, equipment)  # 422 UNKNOWN_EQUIPMENT, same as the admin endpoint
+
     stmt = select(Room).where(Room.is_active.is_(True))
     if building_id is not None:
         stmt = stmt.where(Room.building_id == building_id)
@@ -116,7 +124,7 @@ def search_rooms(
                 Equipment.code == code,
             )
         )
-    if free_from is not None and free_to is not None:
+    if free_from is not None:
         if free_to <= free_from:
             raise DomainError(422, "INVALID_PERIOD", "free_to must be after free_from")
         # Same overlap operator the exclusion constraint uses, so the GiST index helps here too.
