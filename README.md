@@ -102,6 +102,17 @@ check-in from −10 to +15 min, otherwise released as no-show.
 
 The tests use a real PostgreSQL (the real migration, constraint and locks), not SQLite.
 
+**Easiest (only Docker needed, works the same on Windows, macOS and Linux):**
+
+```bash
+docker compose --profile test run --rm tests     # full suite + coverage, writes reports/test-report.txt
+docker compose --profile test down               # remove the throwaway test database
+```
+
+It starts its own PostgreSQL (`test-db`, in memory) and never touches the main `db` volume.
+
+**Or with a local Python:**
+
 ```bash
 # start a throwaway PostgreSQL for tests
 docker run -d --name campus-test-db -p 5433:5432 \

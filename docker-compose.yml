@@ -108,6 +108,53 @@ services:
     restart: unless-stopped
     networks: [backend-net]
 
+  # ---------- test profile: `docker compose --profile test run --rm tests` ----------
+  # Runs the full pytest suite in Docker, so nobody needs Python or a local PostgreSQL.
+  # Not started by a plain `docker compose up`. Uses its own throwaway database (tmpfs):
+  # conftest.py drops the schema of TEST_DATABASE_URL, so it must never point at the main db.
+  test-db:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus
+      POSTGRES_DB: campus_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d campus_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [backend-net]
+
+  tests:
+    image: python:3.12-slim
+    profiles: [test]
+    working_dir: /src
+    volumes:
+      - ./backend:/src
+      - ./reports:/reports
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://campus:campus@test-db:5432/campus_test
+      PIP_ROOT_USER_ACTION: ignore
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    # Raw output goes to reports/test-report.txt (pipefail keeps pytest's exit code).
+    command:
+      - bash
+      - -o
+      - pipefail
+      - -c
+      - >-
+        pip install -q -r requirements.txt -r requirements-dev.txt &&
+        { echo "# pytest run - $$(date -u +%FT%TZ) (docker compose --profile test), $$(python --version), PostgreSQL 16";
+        pytest -v -p no:cacheprovider; } 2>&1 | tee /reports/test-report.txt
+    depends_on:
+      test-db:
+        condition: service_healthy
+    networks: [backend-net]
+
 networks:
   backend-net:
 
