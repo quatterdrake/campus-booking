@@ -1,8 +1,7 @@
-# pytest run — 2026-12-04T00:46:49Z
-# PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1), Python 3.13.18
+# pytest run - 2026-12-08T10:05:38Z (docker compose --profile test), Python 3.12.16, PostgreSQL 16
 ============================= test session starts ==============================
-platform linux -- Python 3.13.18, pytest-8.3.4, pluggy-1.7.0
-rootdir: /home/claude/campus-booking/backend
+platform linux -- Python 3.12.16, pytest-8.3.4, pluggy-1.7.0
+rootdir: /src
 configfile: pytest.ini
 testpaths: tests
 plugins: cov-6.0.0, anyio-4.16.0
@@ -18,7 +17,7 @@ tests/test_rules.py ...............................                      [ 91%]
 tests/test_seed.py .                                                     [ 92%]
 tests/test_worker.py .......                                             [100%]
 
----------- coverage: platform linux, python 3.13.18-final-0 ----------
+---------- coverage: platform linux, python 3.12.16-final-0 ----------
 Name                       Stmts   Miss  Cover   Missing
 --------------------------------------------------------
 app/__init__.py                0      0   100%
@@ -51,4 +50,4 @@ TOTAL                        982      6    99%
 
 Required test coverage of 85% reached. Total coverage: 99.39%
 
-============================== 94 passed in 8.52s ==============================
+============================= 94 passed in 13.18s ==============================
