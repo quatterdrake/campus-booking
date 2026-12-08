@@ -97,6 +97,7 @@ services:
       - "8080:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html/ui:ro
     depends_on:
       backend:
         condition: service_healthy
